@@ -3,67 +3,504 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Industrial Vibration Analysis Dashboard</title>
-    <link rel="stylesheet" href="/static/styles.css">
+    <title>UE Systems — Vibration Analysis Dashboard</title>
+    <meta name="description" content="Real-time ultrasonic vibration analysis dashboard with FFT spectrum, bearing fault detection, and advanced signal processing.">
+    <link rel="stylesheet" href="/static/styles.css?v=1.1">
     <!-- Plotly.js -->
     <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
     <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Material Icons -->
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
 </head>
 <body>
     <div class="app-container">
-        <!-- Header -->
-        <header class="top-nav glass-panel">
-            <div class="logo">
-                <div class="status-indicator" id="connection-status"></div>
-                <h1>VIBMON-00000001 <span class="badge">LIVE</span></h1>
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- HEADER                                              -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <header class="top-nav glass-panel" id="top-nav">
+            <div class="nav-left">
+                <div class="logo">
+                    <svg class="ue-logo" viewBox="0 0 40 20" width="48" height="24">
+                        <path d="M2 18 Q2 2 10 2 L10 12 Q10 16 14 16 Q18 16 18 12 L18 2 Q26 2 26 18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+                        <path d="M30 18 L30 2 L40 2 M30 10 L38 10 M30 18 L40 18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+                    </svg>
+                    <div class="device-info">
+                        <div class="device-name">
+                            <div class="status-indicator" id="connection-status"></div>
+                            <h1>VIBMON-00000001</h1>
+                            <span class="badge" id="live-badge">LIVE</span>
+                        </div>
+                        <span class="device-subtitle">UE Systems — Vibration Analyzer</span>
+                    </div>
+                </div>
             </div>
-            <div class="stats-bar">
+            <div class="stats-bar" id="stats-bar">
                 <div class="stat-box">
-                    <span class="label">Acquisition Num</span>
-                    <span class="value" id="val-acq">-</span>
+                    <span class="label">Acq #</span>
+                    <span class="value mono" id="val-acq">—</span>
                 </div>
                 <div class="stat-box">
                     <span class="label">Sample Rate</span>
-                    <span class="value" id="val-fs">- Hz</span>
+                    <span class="value mono" id="val-fs">— Hz</span>
                 </div>
                 <div class="stat-box">
                     <span class="label">Peak (g)</span>
-                    <span class="value" id="val-peak">-</span>
+                    <span class="value mono" id="val-peak">—</span>
                 </div>
                 <div class="stat-box">
                     <span class="label">RMS (g)</span>
-                    <span class="value" id="val-rms">-</span>
+                    <span class="value mono" id="val-rms">—</span>
                 </div>
                 <div class="stat-box">
                     <span class="label">Crest Factor</span>
-                    <span class="value" id="val-crest">-</span>
+                    <span class="value mono" id="val-crest">—</span>
+                </div>
+                <div class="stat-box">
+                    <span class="label">P-P (g)</span>
+                    <span class="value mono" id="val-pp">—</span>
+                </div>
+                <div class="stat-box">
+                    <span class="label">Kurtosis</span>
+                    <span class="value mono" id="val-kurtosis">—</span>
                 </div>
             </div>
         </header>
 
-        <!-- Main Content -->
-        <main class="dashboard-grid">
-            <!-- Time Domain Plot -->
-            <section class="chart-panel glass-panel">
-                <div class="panel-header">
-                    <h2>Time Waveform (Acceleration)</h2>
-                    <span class="unit-badge">g</span>
-                </div>
-                <div class="chart-container" id="time-chart"></div>
-            </section>
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- TOOLBAR                                             -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="toolbar glass-panel" id="toolbar">
+            <!-- View Tabs -->
+            <div class="view-tabs" id="view-tabs">
+                <button class="tab-btn active" data-view="fft">FFT</button>
+                <button class="tab-btn" data-view="time">Time Series</button>
+                <button class="tab-btn" data-view="dual">Dual</button>
+                <button class="tab-btn" data-view="waterfall">Waterfall</button>
+            </div>
 
-            <!-- Frequency Domain Plot -->
-            <section class="chart-panel glass-panel">
-                <div class="panel-header">
-                    <h2>FFT Spectrum</h2>
-                    <span class="unit-badge">dB</span>
+            <div class="toolbar-divider"></div>
+
+            <!-- DSP Controls -->
+            <div class="toolbar-group">
+                <div class="control-item">
+                    <label for="fft-size-select">FFT Size</label>
+                    <select id="fft-size-select">
+                        <option value="1024">1024</option>
+                        <option value="2048">2048</option>
+                        <option value="4096" selected>4096</option>
+                        <option value="8192">8192</option>
+                        <option value="16384">16384</option>
+                        <option value="32768">32768</option>
+                    </select>
                 </div>
-                <div class="chart-container" id="fft-chart"></div>
-            </section>
-        </main>
+                <div class="control-item">
+                    <label for="window-select">Window</label>
+                    <select id="window-select">
+                        <option value="Hanning" selected>Hanning</option>
+                        <option value="Hamming">Hamming</option>
+                        <option value="Blackman">Blackman</option>
+                        <option value="Flat Top">Flat Top</option>
+                        <option value="Rectangular">Rectangular</option>
+                    </select>
+                </div>
+                <div class="control-item">
+                    <label for="avg-select">Averaging</label>
+                    <select id="avg-select">
+                        <option value="none" selected>None</option>
+                        <option value="linear">Linear</option>
+                        <option value="exponential">Exponential</option>
+                        <option value="peakhold">Peak Hold</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="toolbar-divider"></div>
+
+            <!-- Recording -->
+            <div class="toolbar-group">
+                <button class="toolbar-btn rec-btn" id="btn-rec" title="Start/Stop WAV Recording">
+                    <span class="material-icons-round">fiber_manual_record</span>
+                    <span class="btn-label">Rec</span>
+                </button>
+                <span class="rec-timer mono" id="rec-timer" style="display:none;">00:00</span>
+                <button class="toolbar-btn" id="btn-download-wav" title="Download WAV" style="display:none;">
+                    <span class="material-icons-round">download</span>
+                    <span class="btn-label">WAV</span>
+                </button>
+            </div>
+
+            <div class="toolbar-spacer"></div>
+
+            <!-- Data Source & Upload -->
+            <div class="toolbar-group">
+                <label class="toggle-label" title="Toggle live MQTT data ingestion">
+                    <input type="checkbox" id="live-data-toggle" checked>
+                    <span>Live Data</span>
+                </label>
+                <div class="toolbar-divider"></div>
+                <input type="file" id="wav-upload-input" accept=".wav" style="display:none;">
+                <button class="toolbar-btn" id="btn-upload-wav" title="Upload WAV for analysis">
+                    <span class="material-icons-round">upload_file</span>
+                    <span class="btn-label">Upload WAV</span>
+                </button>
+            </div>
+
+            <div class="toolbar-divider" id="timeline-divider" style="display: none;"></div>
+
+            <!-- Timeline Player (Hidden until WAV is loaded) -->
+            <div class="toolbar-group timeline-player" id="timeline-player" style="display: none; align-items: center; gap: 8px;">
+                <button class="toolbar-btn icon-btn" id="btn-timeline-rwd" title="Rewind to Start">
+                    <span class="material-icons-round">fast_rewind</span>
+                </button>
+                <button class="toolbar-btn icon-btn" id="btn-timeline-play" title="Play / Pause Timeline">
+                    <span class="material-icons-round">play_arrow</span>
+                </button>
+                <div class="timeline-slider-container" style="display: flex; align-items: center; gap: 8px;">
+                    <span class="timeline-time mono" id="timeline-current" style="font-size: 0.7rem;">0.0s</span>
+                    <input type="range" id="timeline-slider" class="timeline-slider" min="0" max="100" value="0" step="0.1" style="width: 150px;">
+                    <span class="timeline-time mono" id="timeline-total" style="font-size: 0.7rem;">0.0s</span>
+                </div>
+            </div>
+
+            <div class="toolbar-divider"></div>
+
+            <!-- Export -->
+            <div class="toolbar-group">
+                <button class="toolbar-btn" id="btn-export-png" title="Export chart as PNG">
+                    <span class="material-icons-round">image</span>
+                    <span class="btn-label">PNG</span>
+                </button>
+                <button class="toolbar-btn" id="btn-export-csv" title="Export data as CSV">
+                    <span class="material-icons-round">table_chart</span>
+                    <span class="btn-label">CSV</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- MAIN CONTENT AREA                                   -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="main-content">
+            <!-- Chart Area -->
+            <div class="chart-area">
+                <!-- FFT View -->
+                <section class="chart-panel glass-panel view-panel active-view" id="view-fft">
+                    <div class="panel-header">
+                        <h2>FFT Spectrum</h2>
+                        <span class="unit-badge">dB ref 1µg</span>
+                    </div>
+                    <div class="chart-container" id="fft-chart"></div>
+                </section>
+
+                <!-- Time View -->
+                <section class="chart-panel glass-panel view-panel" id="view-time">
+                    <div class="panel-header">
+                        <h2>Time Waveform</h2>
+                        <span class="unit-badge">g</span>
+                    </div>
+                    <div class="chart-container" id="time-chart"></div>
+                </section>
+
+                <!-- Dual View -->
+                <section class="chart-panel glass-panel view-panel dual-view" id="view-dual">
+                    <div class="dual-top">
+                        <div class="panel-header">
+                            <h2>Time Waveform</h2>
+                            <span class="unit-badge">g</span>
+                        </div>
+                        <div class="chart-container" id="dual-time-chart"></div>
+                    </div>
+                    <div class="dual-bottom">
+                        <div class="panel-header">
+                            <h2>FFT Spectrum</h2>
+                            <span class="unit-badge">dB</span>
+                        </div>
+                        <div class="chart-container" id="dual-fft-chart"></div>
+                    </div>
+                </section>
+
+                <!-- Waterfall View -->
+                <section class="chart-panel glass-panel view-panel" id="view-waterfall">
+                    <div class="panel-header">
+                        <h2>Waterfall / Spectrogram</h2>
+                        <span class="unit-badge">dB</span>
+                    </div>
+                    <div class="chart-container" id="waterfall-chart"></div>
+                </section>
+            </div>
+
+            <!-- ═══════════════════════════════════════════════ -->
+            <!-- RIGHT SIDEBAR                                   -->
+            <!-- ═══════════════════════════════════════════════ -->
+            <aside class="sidebar glass-panel" id="sidebar">
+                <button class="sidebar-toggle" id="sidebar-toggle" title="Toggle Sidebar">
+                    <span class="material-icons-round">chevron_right</span>
+                </button>
+
+                <!-- Overlay Control -->
+                <div class="sidebar-section">
+                    <h3 class="section-title">
+                        <span class="material-icons-round">layers</span>
+                        FFT Overlays
+                    </h3>
+                    <div class="overlay-grid">
+                        <div class="overlay-row">
+                            <span class="overlay-dot" style="--dot-color: #f8fafc;"></span>
+                            <span class="overlay-label">Data</span>
+                            <span class="overlay-swatch" style="background: linear-gradient(90deg, #3b82f6, #60a5fa);"></span>
+                        </div>
+                        <div class="overlay-row" data-overlay="0">
+                            <span class="overlay-dot" style="--dot-color: #f59e0b;"></span>
+                            <span class="overlay-label">Overlay 1</span>
+                            <button class="overlay-toggle" data-idx="0">Off</button>
+                            <button class="overlay-set-btn" data-idx="0">Set</button>
+                        </div>
+                        <div class="overlay-row" data-overlay="1">
+                            <span class="overlay-dot" style="--dot-color: #ef4444;"></span>
+                            <span class="overlay-label">Overlay 2</span>
+                            <button class="overlay-toggle" data-idx="1">Off</button>
+                            <button class="overlay-set-btn" data-idx="1">Set</button>
+                        </div>
+                        <div class="overlay-row" data-overlay="2">
+                            <span class="overlay-dot" style="--dot-color: #a855f7;"></span>
+                            <span class="overlay-label">Overlay 3</span>
+                            <button class="overlay-toggle" data-idx="2">Off</button>
+                            <button class="overlay-set-btn" data-idx="2">Set</button>
+                        </div>
+                        <div class="overlay-row" data-overlay="3">
+                            <span class="overlay-dot" style="--dot-color: #14b8a6;"></span>
+                            <span class="overlay-label">Overlay 4</span>
+                            <button class="overlay-toggle" data-idx="3">Off</button>
+                            <button class="overlay-set-btn" data-idx="3">Set</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Axis Controls -->
+                <div class="sidebar-section">
+                    <h3 class="section-title">
+                        <span class="material-icons-round">straighten</span>
+                        Axis Range
+                    </h3>
+                    <div class="axis-controls">
+                        <div class="axis-row">
+                            <label>Freq (Hz)</label>
+                            <input type="number" id="axis-freq-min" class="axis-input" placeholder="0" value="0">
+                            <span class="axis-sep">→</span>
+                            <input type="number" id="axis-freq-max" class="axis-input" placeholder="auto" value="">
+                            <button class="icon-btn lock-btn" id="lock-x" title="Lock X Axis">
+                                <span class="material-icons-round">lock_open</span>
+                            </button>
+                        </div>
+                        <div class="axis-row">
+                            <label>dB</label>
+                            <input type="number" id="axis-db-min" class="axis-input" placeholder="-60" value="">
+                            <span class="axis-sep">→</span>
+                            <input type="number" id="axis-db-max" class="axis-input" placeholder="auto" value="">
+                            <button class="icon-btn lock-btn" id="lock-y" title="Lock Y Axis">
+                                <span class="material-icons-round">lock_open</span>
+                            </button>
+                        </div>
+                        <div class="axis-actions">
+                            <button class="btn-sm" id="btn-apply-axis">Apply</button>
+                            <button class="btn-sm btn-outline" id="btn-reset-axis">Auto All</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bearing Fault Calculator -->
+                <div class="sidebar-section bearing-section">
+                    <h3 class="section-title">
+                        <span class="material-icons-round">settings</span>
+                        Bearing Fault Calculator
+                    </h3>
+
+                    <!-- Fault Cursor Toggles -->
+                    <div class="bearing-cursor-grid">
+                        <div class="bcg-header"></div>
+                        <div class="bcg-header">Cursor 1</div>
+                        <div class="bcg-header">Cursor 2</div>
+                        <div class="bcg-header">Harmonic</div>
+
+                        <div class="bcg-label">Off</div>
+                        <div class="bcg-cell"><input type="radio" name="fault-c1" value="off" checked></div>
+                        <div class="bcg-cell"><input type="radio" name="fault-c2" value="off" checked></div>
+                        <div class="bcg-cell"><input type="radio" name="fault-harm" value="off" checked></div>
+
+                        <div class="bcg-label">Outer</div>
+                        <div class="bcg-cell"><input type="radio" name="fault-c1" value="BPFO"></div>
+                        <div class="bcg-cell"><input type="radio" name="fault-c2" value="BPFO"></div>
+                        <div class="bcg-cell"><input type="radio" name="fault-harm" value="BPFO"></div>
+
+                        <div class="bcg-label">Inner</div>
+                        <div class="bcg-cell"><input type="radio" name="fault-c1" value="BPFI"></div>
+                        <div class="bcg-cell"><input type="radio" name="fault-c2" value="BPFI"></div>
+                        <div class="bcg-cell"><input type="radio" name="fault-harm" value="BPFI"></div>
+
+                        <div class="bcg-label">Ball Spin (BSF)</div>
+                        <div class="bcg-cell"><input type="radio" name="fault-c1" value="BSF"></div>
+                        <div class="bcg-cell"><input type="radio" name="fault-c2" value="BSF"></div>
+                        <div class="bcg-cell"><input type="radio" name="fault-harm" value="BSF"></div>
+
+                        <div class="bcg-label">Cage (FTF)</div>
+                        <div class="bcg-cell"><input type="radio" name="fault-c1" value="FTF"></div>
+                        <div class="bcg-cell"><input type="radio" name="fault-c2" value="FTF"></div>
+                        <div class="bcg-cell"><input type="radio" name="fault-harm" value="FTF"></div>
+                    </div>
+
+                    <!-- Fault Frequency Readouts -->
+                    <div class="bearing-readouts">
+                        <div class="readout-row">
+                            <span class="readout-label">BPFO</span>
+                            <span class="readout-value mono" id="bearing-bpfo">— Hz</span>
+                        </div>
+                        <div class="readout-row">
+                            <span class="readout-label">BPFI</span>
+                            <span class="readout-value mono" id="bearing-bpfi">— Hz</span>
+                        </div>
+                        <div class="readout-row">
+                            <span class="readout-label">BSF</span>
+                            <span class="readout-value mono" id="bearing-bsf">— Hz</span>
+                        </div>
+                        <div class="readout-row">
+                            <span class="readout-label">FTF</span>
+                            <span class="readout-value mono" id="bearing-ftf">— Hz</span>
+                        </div>
+                    </div>
+
+                    <!-- Bearing Parameters -->
+                    <div class="bearing-params">
+                        <div class="param-row">
+                            <label>RPM</label>
+                            <input type="number" id="bearing-rpm" class="param-input" value="1735" step="1">
+                        </div>
+                        <div class="param-row">
+                            <label>Balls</label>
+                            <input type="number" id="bearing-balls" class="param-input" value="8" step="1" min="1">
+                        </div>
+                        <div class="param-row">
+                            <label>Ball Ø (mm)</label>
+                            <input type="number" id="bearing-ball-dia" class="param-input" value="7.5" step="0.1">
+                        </div>
+                        <div class="param-row">
+                            <label>Pitch Ø (mm)</label>
+                            <input type="number" id="bearing-pitch-dia" class="param-input" value="39.0" step="0.1">
+                        </div>
+                        <div class="param-row">
+                            <label>Contact ∠ (°)</label>
+                            <input type="number" id="bearing-contact-angle" class="param-input" value="0" step="0.1">
+                        </div>
+                        <button class="btn-sm btn-accent" id="btn-calc-bearing">Calculate</button>
+                    </div>
+                </div>
+
+                <!-- Extended Statistics -->
+                <div class="sidebar-section">
+                    <h3 class="section-title">
+                        <span class="material-icons-round">analytics</span>
+                        Signal Statistics
+                    </h3>
+                    <div class="stats-grid">
+                        <div class="sg-row"><span class="sg-label">Skewness</span><span class="sg-value mono" id="stat-skewness">—</span></div>
+                        <div class="sg-row"><span class="sg-label">Kurtosis</span><span class="sg-value mono" id="stat-kurtosis">—</span></div>
+                        <div class="sg-row"><span class="sg-label">Entropy</span><span class="sg-value mono" id="stat-entropy">—</span></div>
+                        <div class="sg-row"><span class="sg-label">SNR (dB)</span><span class="sg-value mono" id="stat-snr">—</span></div>
+                        <div class="sg-row"><span class="sg-label">THD</span><span class="sg-value mono" id="stat-thd">—</span></div>
+                        <div class="sg-row"><span class="sg-label">Noise Floor</span><span class="sg-value mono" id="stat-noise">—</span></div>
+                        <div class="sg-row"><span class="sg-label">DC Offset</span><span class="sg-value mono" id="stat-dc">—</span></div>
+                        <div class="sg-row"><span class="sg-label">Energy</span><span class="sg-value mono" id="stat-energy">—</span></div>
+                    </div>
+                </div>
+            </aside>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- BOTTOM TOOLBAR                                      -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="bottom-bar glass-panel" id="bottom-bar">
+            <!-- Cursor Control -->
+            <div class="bb-section cursor-control">
+                <h4>Cursor Control</h4>
+                <div class="cursor-row">
+                    <label class="cursor-toggle">
+                        <input type="checkbox" id="cursor1-enable">
+                        <span class="cursor-chip" style="--chip-color: #f59e0b;">C1</span>
+                    </label>
+                    <span class="cursor-readout mono" id="cursor1-freq">— Hz</span>
+                    <span class="cursor-readout mono" id="cursor1-db">— dB</span>
+                    <button class="icon-btn lock-btn" id="c1-snap-left" title="Snap to previous peak"><span class="material-icons-round">chevron_left</span></button>
+                    <button class="icon-btn lock-btn" id="c1-snap-right" title="Snap to next peak"><span class="material-icons-round">chevron_right</span></button>
+                </div>
+                <div class="cursor-row">
+                    <label class="cursor-toggle">
+                        <input type="checkbox" id="cursor2-enable">
+                        <span class="cursor-chip" style="--chip-color: #ef4444;">C2</span>
+                    </label>
+                    <span class="cursor-readout mono" id="cursor2-freq">— Hz</span>
+                    <span class="cursor-readout mono" id="cursor2-db">— dB</span>
+                    <button class="icon-btn lock-btn" id="c2-snap-left" title="Snap to previous peak"><span class="material-icons-round">chevron_left</span></button>
+                    <button class="icon-btn lock-btn" id="c2-snap-right" title="Snap to next peak"><span class="material-icons-round">chevron_right</span></button>
+                </div>
+                <div class="cursor-delta">
+                    <span class="delta-label">Δ</span>
+                    <span class="cursor-readout mono" id="cursor-delta-freq">— Hz</span>
+                    <span class="cursor-readout mono" id="cursor-delta-db">— dB</span>
+                </div>
+            </div>
+
+            <div class="bb-divider"></div>
+
+            <!-- Harmonic Marker -->
+            <div class="bb-section harmonic-control">
+                <h4>Harmonic Marker</h4>
+                <div class="harmonic-row">
+                    <label for="harmonic-count">Harmonics</label>
+                    <input type="number" id="harmonic-count" class="param-input sm" value="0" min="0" max="10" step="1">
+                    <label class="toggle-label">
+                        <input type="checkbox" id="harmonic-enable">
+                        <span>On/Off</span>
+                    </label>
+                </div>
+                <button class="btn-sm" id="btn-calc-rpm" title="Calculate RPM from Cursor 1 frequency">Calculate RPM</button>
+            </div>
+
+            <div class="bb-divider"></div>
+
+            <!-- Audio Playback -->
+            <div class="bb-section audio-control">
+                <h4>Audio Playback</h4>
+                <div class="audio-row">
+                    <button class="toolbar-btn audio-play-btn" id="btn-audio-play" title="Play current signal audio">
+                        <span class="material-icons-round">play_arrow</span>
+                    </button>
+                    <span class="audio-status mono" id="audio-status" style="display:none;">Playing</span>
+                </div>
+                <div class="audio-sliders">
+                    <div class="slider-row" title="Speed up or slow down playback (Pitch Shift)">
+                        <span class="material-icons-round vol-icon">speed</span>
+                        <input type="range" id="audio-speed" min="0.01" max="2.0" step="0.01" value="0.1" class="audio-slider">
+                        <span class="audio-slider-label" id="audio-speed-label">0.1x</span>
+                    </div>
+                    <div class="slider-row">
+                        <span class="material-icons-round vol-icon">volume_up</span>
+                        <input type="range" id="audio-volume" min="0" max="100" value="50" class="audio-slider">
+                        <span class="audio-slider-label" id="audio-vol-label">50%</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bb-divider"></div>
+
+            <!-- Annotation -->
+            <div class="bb-section annotation-control">
+                <h4>Annotation</h4>
+                <input type="text" id="annotation-text" class="annotation-input" placeholder="Add note...">
+                <button class="btn-sm" id="btn-add-annotation">Add</button>
+            </div>
+        </div>
     </div>
 
-    <script src="/static/app.js"></script>
+    <script src="/static/app.js?v=1.1"></script>
 </body>
 </html>
