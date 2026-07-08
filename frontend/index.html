@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Industrial Vibration Analysis Dashboard</title>
+    <link rel="stylesheet" href="/static/styles.css">
+    <!-- Plotly.js -->
+    <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="top-nav glass-panel">
+            <div class="logo">
+                <div class="status-indicator" id="connection-status"></div>
+                <h1>VIBMON-00000001 <span class="badge">LIVE</span></h1>
+            </div>
+            <div class="stats-bar">
+                <div class="stat-box">
+                    <span class="label">Acquisition Num</span>
+                    <span class="value" id="val-acq">-</span>
+                </div>
+                <div class="stat-box">
+                    <span class="label">Sample Rate</span>
+                    <span class="value" id="val-fs">- Hz</span>
+                </div>
+                <div class="stat-box">
+                    <span class="label">Peak (g)</span>
+                    <span class="value" id="val-peak">-</span>
+                </div>
+                <div class="stat-box">
+                    <span class="label">RMS (g)</span>
+                    <span class="value" id="val-rms">-</span>
+                </div>
+                <div class="stat-box">
+                    <span class="label">Crest Factor</span>
+                    <span class="value" id="val-crest">-</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="dashboard-grid">
+            <!-- Time Domain Plot -->
+            <section class="chart-panel glass-panel">
+                <div class="panel-header">
+                    <h2>Time Waveform (Acceleration)</h2>
+                    <span class="unit-badge">g</span>
+                </div>
+                <div class="chart-container" id="time-chart"></div>
+            </section>
+
+            <!-- Frequency Domain Plot -->
+            <section class="chart-panel glass-panel">
+                <div class="panel-header">
+                    <h2>FFT Spectrum</h2>
+                    <span class="unit-badge">dB</span>
+                </div>
+                <div class="chart-container" id="fft-chart"></div>
+            </section>
+        </main>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
